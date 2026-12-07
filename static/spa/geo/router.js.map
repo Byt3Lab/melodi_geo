@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["router.ts"],
+  "sourcesContent": ["// @ts-nocheck\nimport { MelodiRouter } from '/static/base/melodiJS/index.js';\n\nconst EmptyView = { template: '<div></div>' };\n\nexport const router = new MelodiRouter({\n  mode: 'hash',\n  routes: [\n    { path: '/', name: 'geo-root', component: EmptyView },\n    { path: '/countries', name: 'geo-countries', component: EmptyView },\n    { path: '/regions', name: 'geo-regions', component: EmptyView },\n    { path: '/cities', name: 'geo-cities', component: EmptyView },\n    { path: '/zones', name: 'geo-zones', component: EmptyView },\n    { path: '*', name: 'geo-fallback', component: EmptyView },\n  ],\n});\n"],
+  "mappings": "AACA,OAAS,gBAAAA,MAAoB,iCAE7B,MAAMC,EAAY,CAAE,SAAU,aAAc,EAE/BC,EAAS,IAAIF,EAAa,CACrC,KAAM,OACN,OAAQ,CACN,CAAE,KAAM,IAAK,KAAM,WAAY,UAAWC,CAAU,EACpD,CAAE,KAAM,aAAc,KAAM,gBAAiB,UAAWA,CAAU,EAClE,CAAE,KAAM,WAAY,KAAM,cAAe,UAAWA,CAAU,EAC9D,CAAE,KAAM,UAAW,KAAM,aAAc,UAAWA,CAAU,EAC5D,CAAE,KAAM,SAAU,KAAM,YAAa,UAAWA,CAAU,EAC1D,CAAE,KAAM,IAAK,KAAM,eAAgB,UAAWA,CAAU,CAC1D,CACF,CAAC",
+  "names": ["MelodiRouter", "EmptyView", "router"]
+}

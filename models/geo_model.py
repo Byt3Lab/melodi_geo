@@ -1,103 +1,151 @@
 """
-base/models/geo_model.py
-========================
-Structure géographique administrative normalisée pour MELODI ERP.
+modules/melodi_geo/models/geo_model.py
+======================================
+Modèles de persistance du référentiel géographique MELODI.
 
-Hiérarchie : Country → Region → City
+Hiérarchie intra-module : Country → Region → City
 Zone commerciale virtuelle : GeographicZone ←M2M→ Country
-"""
-from typing import Optional, List
-from datetime import datetime
 
-from sqlalchemy import UniqueConstraint, Table, Column, Integer as SAInteger, String as SAString, ForeignKey as SAFK
+Toutes les contraintes et index sont préfixés dynamiquement via `GeoTables`.
+Aucune clé étrangère SQL physique inter-modules n'est définie ici.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from sqlalchemy import (
+    Column,
+    ForeignKey as SAFK,
+    Index,
+    Integer as SAInteger,
+    String as SAString,
+    Table,
+    UniqueConstraint,
+)
 from core.orm.model import (
     BaseModel,
-    Mapped,
-    mapped_column,
-    relationship,
+    Boolean,
+    DateTime,
+    ForeignKey,
     Integer,
+    Mapped,
     String,
     Text,
-    ForeignKey,
-    DateTime,
-    Boolean,
+    mapped_column,
+    relationship,
 )
-from modules.melodi_geo.config import GeoTables as BaseTables
+from modules.melodi_geo.config import GeoTables
 
 
-# ─── Table d'association M2M : Zone ↔ Country ─────────────────────────────────
-# On utilise une Table SQLAlchemy déclarative pour éviter un modèle full class
-# car cette table n'a que des FKs (pas d'attributs supplémentaires).
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# ─── Table d'association M2M intra-module : Zone ↔ Country ───────────────────
 geo_zone_country_rel_table = Table(
-    BaseTables.GEO_ZONE_COUNTRY_REL,
+    GeoTables.ZONE_COUNTRIES,
     BaseModel.metadata,
-    Column("zone_id", SAInteger, SAFK(f"{BaseTables.GEO_ZONES}.id", ondelete="CASCADE"), primary_key=True, nullable=False),
-    Column("country_id", SAString(3), SAFK(f"{BaseTables.GEO_COUNTRIES}.code_iso", ondelete="CASCADE"), primary_key=True, nullable=False),
+    Column(
+        "zone_id",
+        SAInteger,
+        SAFK(
+            f"{GeoTables.ZONES}.id",
+            name=f"fk_{GeoTables.ZONE_COUNTRIES}_zone_id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+        nullable=False,
+    ),
+    Column(
+        "country_id",
+        SAString(3),
+        SAFK(
+            f"{GeoTables.COUNTRIES}.code_iso",
+            name=f"fk_{GeoTables.ZONE_COUNTRIES}_country_id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+        nullable=False,
+    ),
 )
 
 
 class CountryModel(BaseModel):
-    """
-    Pays — entité racine de la hiérarchie géographique.
+    """Pays — entité racine du référentiel géographique (PK = code ISO alpha-3)."""
 
-    Colonnes :
-        name             : Nom complet du pays (unique)
-        code_iso         : Code ISO 3166-1 alpha-3 (3 lettres, PK)
-        default_currency_code : Devise par défaut (FK → base_currencies.code, nullable)
-    """
-    __tablename__ = BaseTables.GEO_COUNTRIES
-
-    code_iso: Mapped[str] = mapped_column(String(3), primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
-    default_currency_code: Mapped[Optional[str]] = mapped_column(
-        String(3),
-        nullable=True,
+    __tablename__ = GeoTables.COUNTRIES
+    __table_args__ = (
+        UniqueConstraint("name", name=f"uq_{GeoTables.COUNTRIES}_name"),
+        Index(f"ix_{GeoTables.COUNTRIES}_active", "is_active"),
+        Index(f"ix_{GeoTables.COUNTRIES}_iso2", "code_iso2"),
     )
 
-    # ── Relationships ──────────────────────────────────────────────────────────
+    code_iso: Mapped[str] = mapped_column(String(3), primary_key=True)
+    code_iso2: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone_code: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # Identifiant logique vers melodi_currency (pas de FK SQL physique inter-modules)
+    default_currency_code: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
     regions: Mapped[List["RegionModel"]] = relationship(
         "RegionModel",
         back_populates="country",
         cascade="all, delete-orphan",
         lazy="selectin",
     )
-    default_currency = relationship(
-        "CurrencyModel",
-        foreign_keys=[default_currency_code],
-        primaryjoin=f"CountryModel.default_currency_code == CurrencyModel.code",
-        lazy="selectin",
-    )
 
-    def to_dict(self) -> dict:
-        return {
+    def to_dict(self, include_counts: bool = False) -> dict:
+        data = {
             "id": self.code_iso,
-            "name": self.name,
             "code_iso": self.code_iso,
+            "code_iso2": self.code_iso2,
+            "name": self.name,
+            "phone_code": self.phone_code,
             "default_currency_code": self.default_currency_code,
+            "is_active": bool(self.is_active),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        if include_counts:
+            data["regions_count"] = len(self.regions or [])
+        return data
 
 
 class RegionModel(BaseModel):
-    """
-    Région / Province / État — second niveau de la hiérarchie.
+    """Région / Province / État — second niveau hiérarchique."""
 
-    Contrainte : (country_id, name) unique → pas deux régions de même nom dans un pays.
-    """
-    __tablename__ = BaseTables.GEO_REGIONS
+    __tablename__ = GeoTables.REGIONS
     __table_args__ = (
-        UniqueConstraint("country_id", "name", name=f"uq_{BaseTables.GEO_REGIONS}_country_name"),
+        UniqueConstraint(
+            "country_id", "name", name=f"uq_{GeoTables.REGIONS}_country_name"
+        ),
+        Index(f"ix_{GeoTables.REGIONS}_country_active", "country_id", "is_active"),
     )
 
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     country_id: Mapped[str] = mapped_column(
         String(3),
-        ForeignKey(f"{BaseTables.GEO_COUNTRIES}.code_iso", ondelete="CASCADE"),
+        ForeignKey(
+            f"{GeoTables.COUNTRIES}.code_iso",
+            name=f"fk_{GeoTables.REGIONS}_country_id",
+            ondelete="CASCADE",
+        ),
         nullable=False,
-        index=True,
     )
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    code: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=_utcnow, onupdate=_utcnow, nullable=False
+    )
 
-    # ── Relationships ──────────────────────────────────────────────────────────
     country: Mapped["CountryModel"] = relationship(
         "CountryModel",
         back_populates="regions",
@@ -110,37 +158,51 @@ class RegionModel(BaseModel):
         lazy="selectin",
     )
 
-    def to_dict(self) -> dict:
-        return {
+    def to_dict(self, include_counts: bool = False) -> dict:
+        data = {
             "id": self.id,
-            "code": self.id,
+            "code": self.code or self.id,
             "country_id": self.country_id,
+            "country_name": self.country.name if getattr(self, "country", None) else None,
             "name": self.name,
+            "is_active": bool(self.is_active),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        if include_counts:
+            data["cities_count"] = len(self.cities or [])
+        return data
 
 
 class CityModel(BaseModel):
-    """
-    Ville — troisième niveau de la hiérarchie.
+    """Ville / Commune — troisième niveau hiérarchique."""
 
-    Contrainte : (region_id, name) unique → pas deux villes de même nom dans une région.
-    """
-    __tablename__ = BaseTables.GEO_CITIES
+    __tablename__ = GeoTables.CITIES
     __table_args__ = (
-        UniqueConstraint("region_id", "name", name=f"uq_{BaseTables.GEO_CITIES}_region_name"),
+        UniqueConstraint(
+            "region_id", "name", name=f"uq_{GeoTables.CITIES}_region_name"
+        ),
+        Index(f"ix_{GeoTables.CITIES}_region_active", "region_id", "is_active"),
     )
 
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     region_id: Mapped[str] = mapped_column(
         String(100),
-        ForeignKey(f"{BaseTables.GEO_REGIONS}.id", ondelete="CASCADE"),
+        ForeignKey(
+            f"{GeoTables.REGIONS}.id",
+            name=f"fk_{GeoTables.CITIES}_region_id",
+            ondelete="CASCADE",
+        ),
         nullable=False,
-        index=True,
     )
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
     postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=_utcnow, onupdate=_utcnow, nullable=False
+    )
 
-    # ── Relationships ──────────────────────────────────────────────────────────
     region: Mapped["RegionModel"] = relationship(
         "RegionModel",
         back_populates="cities",
@@ -148,27 +210,40 @@ class CityModel(BaseModel):
     )
 
     def to_dict(self) -> dict:
+        region = getattr(self, "region", None)
         return {
             "id": self.id,
-            "code": self.id,
             "region_id": self.region_id,
+            "region_name": region.name if region else None,
+            "country_id": region.country_id if region else None,
             "name": self.name,
             "postal_code": self.postal_code,
+            "is_active": bool(self.is_active),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
 
 class GeographicZoneModel(BaseModel):
-    """
-    Zone commerciale virtuelle — regroupe des pays à des fins de tarification
-    ou de segmentation marketing. Relation M2M avec CountryModel.
-    """
-    __tablename__ = BaseTables.GEO_ZONES
+    """Zone géographique / commerciale regroupant plusieurs pays (ex: CEMAC, UEMOA, UE)."""
+
+    __tablename__ = GeoTables.ZONES
+    __table_args__ = (
+        UniqueConstraint("code", name=f"uq_{GeoTables.ZONES}_code"),
+        UniqueConstraint("name", name=f"uq_{GeoTables.ZONES}_name"),
+        Index(f"ix_{GeoTables.ZONES}_active", "is_active"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(50), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=_utcnow, onupdate=_utcnow, nullable=False
+    )
 
-    # ── Relationships ──────────────────────────────────────────────────────────
     countries: Mapped[List["CountryModel"]] = relationship(
         "CountryModel",
         secondary=geo_zone_country_rel_table,
@@ -176,9 +251,15 @@ class GeographicZoneModel(BaseModel):
     )
 
     def to_dict(self) -> dict:
+        country_list = self.countries or []
         return {
             "id": self.id,
+            "code": self.code,
             "name": self.name,
             "description": self.description,
-            "countries": [c.to_dict() for c in (self.countries or [])],
+            "is_active": bool(self.is_active),
+            "country_ids": [c.code_iso for c in country_list],
+            "countries": [c.to_dict() for c in country_list],
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

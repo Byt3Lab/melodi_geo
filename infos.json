@@ -1,8 +1,8 @@
 {
   "name": "melodi_geo",
   "title": "MELODI Géographie",
-  "version": "1.0.0",
-  "description": "Référentiel géographique administratif (pays, régions, villes et zones commerciales).",
+  "version": "2.0.0",
+  "description": "Référentiel géographique autonome (pays, régions, villes et zones commerciales) avec API REST, hooks inter-modules et clés étrangères virtuelles.",
   "author": "BYT3LAB",
   "category": "localization",
   "icon": "public",

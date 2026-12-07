@@ -1,0 +1,2 @@
+import{MelodiRouter as o}from"/static/base/melodiJS/index.js";const e={template:"<div></div>"},t=new o({mode:"hash",routes:[{path:"/",name:"geo-root",component:e},{path:"/countries",name:"geo-countries",component:e},{path:"/regions",name:"geo-regions",component:e},{path:"/cities",name:"geo-cities",component:e},{path:"/zones",name:"geo-zones",component:e},{path:"*",name:"geo-fallback",component:e}]});export{t as router};
+//# sourceMappingURL=router.js.map

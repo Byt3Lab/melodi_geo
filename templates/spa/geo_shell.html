@@ -1,0 +1,85 @@
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_geo', 'path': ['spa', 'geo', 'geo.css']}) }}">
+
+<div class="container-fluid py-3 px-3 px-md-4 melodi-geo-spa">
+  <script type="application/json" id="melodi-geo-i18n">{{ {
+    'title': t('geo.title', 'Référentiel Géographique'),
+    'subtitle': t('geo.subtitle', 'Gérez les pays, régions, villes et zones commerciales utilisés par l\'ensemble de l\'ERP.'),
+    'refresh': t('geo.refresh', 'Actualiser'),
+    'seedDefaults': t('geo.seed_defaults', 'Initialiser les données'),
+    'seedConfirm': t('geo.seed_confirm', 'Charger le jeu de données géographique de référence sans écraser vos données existantes ?'),
+    'seedSuccess': t('geo.seed_success', 'Données géographiques initialisées avec succès.'),
+    'newCountry': t('geo.new_country', 'Nouveau pays'),
+    'newRegion': t('geo.new_region', 'Nouvelle région'),
+    'newCity': t('geo.new_city', 'Nouvelle ville'),
+    'newZone': t('geo.new_zone', 'Nouvelle zone'),
+    'edit': t('geo.edit', 'Modifier'),
+    'delete': t('geo.delete', 'Supprimer'),
+    'save': t('geo.save', 'Enregistrer'),
+    'cancel': t('geo.cancel', 'Annuler'),
+    'searchPlaceholder': t('geo.search_placeholder', 'Rechercher par nom ou code...'),
+    'allCountries': t('geo.all_countries', 'Tous les pays'),
+    'allRegions': t('geo.all_regions', 'Toutes les régions'),
+    'tabCountries': t('geo.tab_countries', 'Pays'),
+    'tabRegions': t('geo.tab_regions', 'Régions'),
+    'tabCities': t('geo.tab_cities', 'Villes'),
+    'tabZones': t('geo.tab_zones', 'Zones commerciales'),
+    'kpiCountries': t('geo.kpi_countries', 'Pays'),
+    'kpiRegions': t('geo.kpi_regions', 'Régions'),
+    'kpiCities': t('geo.kpi_cities', 'Villes'),
+    'kpiZones': t('geo.kpi_zones', 'Zones'),
+    'colCode': t('geo.col_code', 'Code'),
+    'colName': t('geo.col_name', 'Nom'),
+    'colIso2': t('geo.col_iso2', 'ISO-2'),
+    'colPhone': t('geo.col_phone', 'Indicatif'),
+    'colCurrency': t('geo.col_currency', 'Devise'),
+    'colCountry': t('geo.col_country', 'Pays'),
+    'colRegion': t('geo.col_region', 'Région'),
+    'colPostal': t('geo.col_postal', 'Code postal'),
+    'colCountries': t('geo.col_countries', 'Pays rattachés'),
+    'colStatus': t('geo.col_status', 'Statut'),
+    'colActions': t('geo.col_actions', 'Actions'),
+    'statusActive': t('geo.status_active', 'Actif'),
+    'statusInactive': t('geo.status_inactive', 'Inactif'),
+    'fieldCodeIso': t('geo.field_code_iso', 'Code ISO (3 lettres)'),
+    'fieldCodeIso2': t('geo.field_code_iso2', 'Code ISO-2 (2 lettres)'),
+    'fieldName': t('geo.field_name', 'Nom'),
+    'fieldPhoneCode': t('geo.field_phone_code', 'Indicatif téléphonique'),
+    'fieldCurrency': t('geo.field_currency', 'Code devise par défaut'),
+    'fieldCountry': t('geo.field_country', 'Pays parent'),
+    'fieldRegion': t('geo.field_region', 'Région parente'),
+    'fieldCode': t('geo.field_code', 'Code'),
+    'fieldPostalCode': t('geo.field_postal_code', 'Code postal'),
+    'fieldDescription': t('geo.field_description', 'Description'),
+    'fieldZoneCountries': t('geo.field_zone_countries', 'Pays membres (codes ISO séparés par des virgules)'),
+    'fieldActive': t('geo.field_active', 'Actif'),
+    'emptyTitle': t('geo.empty_title', 'Aucune donnée trouvée'),
+    'emptyDesc': t('geo.empty_desc', 'Ajoutez un élément ou utilisez le bouton d\'initialisation.'),
+    'deleteConfirm': t('geo.delete_confirm', 'Confirmer la suppression définitive de cet élément ?'),
+    'savedSuccess': t('geo.saved_success', 'Enregistré avec succès.'),
+    'deletedSuccess': t('geo.deleted_success', 'Supprimé avec succès.')
+  } | tojson }}</script>
+
+  <div id="melodi-geo-app">
+    {# Squelette de chargement serveur (zéro FOUC avant hydratation MelodiJS) #}
+    <div class="ds-card p-3 p-md-4 mb-3">
+      <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
+        <div>
+          <div class="ds-skeleton-line mb-2" style="width: 220px; height: 28px;"></div>
+          <div class="ds-skeleton-line" style="width: 300px; height: 16px;"></div>
+        </div>
+        <div class="ds-skeleton-line" style="width: 180px; height: 40px;"></div>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+      </div>
+      <div class="ds-skeleton-line mb-2" style="width: 100%; height: 44px;"></div>
+      <div class="ds-skeleton-line mb-2" style="width: 100%; height: 52px;"></div>
+      <div class="ds-skeleton-line mb-2" style="width: 100%; height: 52px;"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_geo', 'path': ['spa', 'geo', 'app.js']}) }}"></script>
