@@ -619,6 +619,8 @@ function mountGeoSpa() {
     },
   });
 
+  app.use(store);
+  app.use(router);
   app.mount('#melodi-geo-app');
 }
 
